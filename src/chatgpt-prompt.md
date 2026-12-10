@@ -652,7 +652,8 @@ app.post('/webhook/stripe', async (req, res) => {
       return res.status(400).json({ error: 'Malformed signature header' });
     }
     // Reject old events to prevent replays (Stripe's default tolerance is 5 minutes)
-    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
       return res.status(400).json({ error: 'Timestamp outside tolerance' });
     }
     const expectedSignature = crypto
@@ -661,11 +662,11 @@ app.post('/webhook/stripe', async (req, res) => {
       .digest('hex');
 
     // Verify one of the v1 signatures matches, in constant time
-    const valid = signatures.some(
-      (sig) =>
-        sig.length === expectedSignature.length &&
-        crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSignature))
-    );
+    const expected = Buffer.from(expectedSignature, 'hex');
+    const valid = signatures.some((sig) => {
+      const given = Buffer.from(sig, 'hex');
+      return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+    });
     if (!valid) {
       return res.status(400).json({ error: 'Invalid signature' });
     }
