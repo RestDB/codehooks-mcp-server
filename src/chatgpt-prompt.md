@@ -647,7 +647,7 @@ app.post('/webhook/stripe', async (req, res) => {
     // IMPORTANT: Use req.rawBody (the exact bytes Stripe sent), not req.body.
     const parts = signature.split(',').map((p) => p.trim().split('='));
     const timestamp = parts.find(([k]) => k === 't')?.[1];
-    const signatures = parts.filter(([k]) => k === 'v1').map(([, v]) => v);
+    const signatures = parts.filter(([k, v]) => k === 'v1' && v).map(([, v]) => v);
     if (!timestamp || signatures.length === 0) {
       return res.status(400).json({ error: 'Malformed signature header' });
     }
