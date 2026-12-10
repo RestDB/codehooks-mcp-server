@@ -642,16 +642,33 @@ app.post('/webhook/stripe', async (req, res) => {
   }
 
   try {
-    // IMPORTANT: Use req.rawBody for signature verification
-    // req.rawBody contains the raw request body before JSON parsing
+    // The Stripe-Signature header is "t=<unix time>,v1=<hex>[,v1=...]".
+    // Stripe signs "<t>.<raw body>" with HMAC-SHA256 and the endpoint secret.
+    // IMPORTANT: Use req.rawBody (the exact bytes Stripe sent), not req.body.
+    const parts = signature.split(',').map((p) => p.trim().split('='));
+    const timestamp = parts.find(([k]) => k === 't')?.[1];
+    const signatures = parts.filter(([k, v]) => k === 'v1' && v).map(([, v]) => v);
+    if (!timestamp || signatures.length === 0) {
+      return res.status(400).json({ error: 'Malformed signature header' });
+    }
+    // Reject old events to prevent replays (Stripe's default tolerance is 5 minutes)
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      return res.status(400).json({ error: 'Timestamp outside tolerance' });
+    }
     const expectedSignature = crypto
       .createHmac('sha256', WEBHOOK_SECRET)
-      .update(req.rawBody)
+      .update(`${timestamp}.${req.rawBody}`)
       .digest('hex');
 
-    // Verify the signature matches
-    if (signature !== expectedSignature) {
-      return res.status(401).json({ error: 'Invalid signature' });
+    // Verify one of the v1 signatures matches, in constant time
+    const expected = Buffer.from(expectedSignature, 'hex');
+    const valid = signatures.some((sig) => {
+      const given = Buffer.from(sig, 'hex');
+      return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+    });
+    if (!valid) {
+      return res.status(400).json({ error: 'Invalid signature' });
     }
 
     // Signature is valid - process the webhook
