@@ -8,7 +8,7 @@ Follow these rules:
 - TypeScript is supported out of the box - just use `.ts` files, no additional configuration needed. Codehooks generates the tsconfig.json file for you on compile.
 - DO NOT use fs, path, os, or any other modules that require file system access.
 - DO NOT assume that you can use all MongoDB features - only use the Codehooks.io APIs and features.
-- **Note:** To call other Codehooks-hosted APIs from within Codehooks, use `app.internalFetch(url, options)` instead of regular fetch (required due to proxy configuration).
+- **Note:** To call other Codehooks-hosted APIs from within Codehooks, prefer `app.internalFetch(url, options)` over regular `fetch`: it stays inside the platform, so it is faster and is not rate limited at the edge (regular `fetch` also works). It returns a standard fetch `Response`, so read the body with `await response.json()`.
 - Create REST API endpoints using `app.get()`, `app.post()`, `app.put()`, `app.patch()` and `app.delete()`.
 - Use the built-in NoSQL document database via:
 
