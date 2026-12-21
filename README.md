@@ -1,9 +1,11 @@
 # Codehooks.io MCP Server
 
 > [!WARNING]
-> **Deprecated: use the Codehooks remote MCP instead.** This local server is no longer developed. The [remote MCP](https://codehooks.io/docs/remote-mcp) at `https://mcp.codehooks.io/mcp` replaces it: nothing to install, you sign in with your Codehooks account instead of pasting an admin token, and it works in Claude Code, Claude Desktop, claude.ai and ChatGPT.
+> **Deprecated: use the Codehooks remote MCP instead.** This local server is no longer developed. The [remote MCP](https://codehooks.io/docs/remote-mcp) at `https://mcp.codehooks.io/mcp` takes its place: nothing to install, you sign in with your Codehooks account instead of using an admin token, and it works in Claude Code, Claude Desktop, claude.ai and ChatGPT. It builds, deploys and tests code, and reads and writes data.
 >
-> To move over, remove this server from your client's MCP configuration, add the remote one as described on [that page](https://codehooks.io/docs/remote-mcp), and delete the admin token you created for it in the Codehooks admin.
+> A few things this server did have no remote tool: indexes, schemas, capped collections, import and export, the key-value store and file storage. Use the [Codehooks CLI](https://codehooks.io/docs/cli) for those.
+>
+> To move over, remove this server from your client's MCP configuration and add the remote one as described on [that page](https://codehooks.io/docs/remote-mcp). Then remove the admin token you created for this server with `coho remove-admintoken`.
 >
 > One file here is still maintained: [`src/chatgpt-prompt.md`](src/chatgpt-prompt.md), the Codehooks prompt that `coho prompt` and the remote MCP read from this repository's `main` branch. Keep it at that path.
 
@@ -15,7 +17,7 @@ An MCP (Model Context Protocol) server that provides AI agents with database ope
 |-------------|---------------|---------------------|
 | Claude Code | Yes | Use `coho` CLI directly |
 | Cursor | Yes | Use `coho` CLI directly |
-| Claude Desktop | No | This MCP server |
+| Claude Desktop | No | The [remote MCP](https://codehooks.io/docs/remote-mcp) |
 
 ### For AI Agents with Terminal Access (Claude Code, Cursor, etc.)
 
