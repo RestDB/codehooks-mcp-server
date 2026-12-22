@@ -1,14 +1,23 @@
 # Codehooks.io MCP Server
 
+> [!WARNING]
+> **Deprecated: use the Codehooks remote MCP instead.** This local server is no longer developed. The [remote MCP](https://codehooks.io/docs/remote-mcp) at `https://mcp.codehooks.io/mcp` takes its place: nothing to install, you sign in with your Codehooks account instead of using an admin token, and it works in Claude Code, Claude Desktop, claude.ai and ChatGPT. It builds, deploys and tests code, and reads and writes data.
+>
+> A few things this server did have no remote tool: dropping collections, indexes, schemas, capped collections, import and export, writing to or deleting from the key-value store, and file storage. Use the [Codehooks CLI](https://codehooks.io/docs/cli) for those.
+>
+> To move over, remove this server from your client's MCP configuration and add the remote one as described on [that page](https://codehooks.io/docs/remote-mcp). Then, if nothing else uses it (a CI job, for example), remove the admin token you created for this server with `coho remove-admintoken`.
+>
+> One file here is still maintained: [`src/chatgpt-prompt.md`](src/chatgpt-prompt.md), the Codehooks prompt that `coho prompt` and the remote MCP read from this repository's `main` branch. Keep it at that path.
+
 An MCP (Model Context Protocol) server that provides AI agents with database operations, serverless code deployment, and file management capabilities on the Codehooks.io platform.
 
 ## When to Use This MCP vs. CLI Directly
 
 | Environment | Has Terminal? | Recommended Approach |
 |-------------|---------------|---------------------|
-| Claude Code | Yes | Use `coho` CLI directly |
+| Claude Code | Yes | The [remote MCP](https://codehooks.io/docs/remote-mcp), or the `coho` CLI directly |
 | Cursor | Yes | Use `coho` CLI directly |
-| Claude Desktop | No | This MCP server |
+| Claude Desktop | No | The [remote MCP](https://codehooks.io/docs/remote-mcp) |
 
 ### For AI Agents with Terminal Access (Claude Code, Cursor, etc.)
 
@@ -23,7 +32,7 @@ The agent can then run `coho` commands directly in the terminal.
 
 ### For Claude Desktop (No Terminal Access)
 
-Use this MCP server to give the AI access to Codehooks functionality. See the [Setup](#setup) section below.
+Use the [remote MCP](https://codehooks.io/docs/remote-mcp). The setup below is for this deprecated server.
 
 ## Available functionality
 
