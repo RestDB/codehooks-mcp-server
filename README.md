@@ -1,246 +1,84 @@
-# Codehooks.io MCP Server
+# Codehooks MCP
 
-> [!WARNING]
-> **Deprecated: use the Codehooks remote MCP instead.** This local server is no longer developed. The [remote MCP](https://codehooks.io/docs/remote-mcp) at `https://mcp.codehooks.io/mcp` takes its place: nothing to install, you sign in with your Codehooks account instead of using an admin token, and it works in Claude Code, Claude Desktop, claude.ai and ChatGPT. It builds, deploys and tests code, and reads and writes data.
->
-> A few things this server did have no remote tool: dropping collections, indexes, schemas, capped collections, import and export, writing to or deleting from the key-value store, and file storage. Use the [Codehooks CLI](https://codehooks.io/docs/cli) for those.
->
-> To move over, remove this server from your client's MCP configuration and add the remote one as described on [that page](https://codehooks.io/docs/remote-mcp). Then, if nothing else uses it (a CI job, for example), remove the admin token you created for this server with `coho remove-admintoken`.
->
-> One file here is still maintained: [`src/chatgpt-prompt.md`](src/chatgpt-prompt.md), the Codehooks prompt that `coho prompt` and the remote MCP read from this repository's `main` branch. Keep it at that path.
+> [!IMPORTANT]
+> The local MCP server that used to live in this repository is deprecated and no longer developed. Use the **Codehooks remote MCP** below instead: nothing to install, and you sign in with your Codehooks account instead of using an admin token.
 
-An MCP (Model Context Protocol) server that provides AI agents with database operations, serverless code deployment, and file management capabilities on the Codehooks.io platform.
+With the Codehooks remote MCP, Claude, ChatGPT and other AI clients can build and run a [Codehooks](https://codehooks.io) backend for you. The agent writes the code, deploys it to your project, sends test requests, reads the logs and works with your data.
 
-## When to Use This MCP vs. CLI Directly
+The server URL:
 
-| Environment | Has Terminal? | Recommended Approach |
-|-------------|---------------|---------------------|
-| Claude Code | Yes | The [remote MCP](https://codehooks.io/docs/remote-mcp), or the `coho` CLI directly |
-| Cursor | Yes | Use `coho` CLI directly |
-| Claude Desktop | No | The [remote MCP](https://codehooks.io/docs/remote-mcp) |
+```
+https://mcp.codehooks.io/mcp
+```
 
-### For AI Agents with Terminal Access (Claude Code, Cursor, etc.)
+Full documentation: [codehooks.io/docs/remote-mcp](https://codehooks.io/docs/remote-mcp)
 
-Using the Codehooks CLI directly is simpler and more flexible:
+## Set it up
 
-1. Install the CLI: `npm install -g codehooks`
-2. Login: `coho login`
-3. Get the AI prompt: `coho prompt`
-4. Or reference the online docs: https://codehooks.io/llms.txt
-
-The agent can then run `coho` commands directly in the terminal.
-
-### For Claude Desktop (No Terminal Access)
-
-Use the [remote MCP](https://codehooks.io/docs/remote-mcp). The setup below is for this deprecated server.
-
-## Available functionality
-
-### Database & Collections
-
-- Query and update collections (including metadata) with filters and sorting
-- Create and manage collections
-- Import/export data (JSON,JSONL,CSV)
-- Add schemas and indexes, cap collections
-
-### Code Deployment
-
-- Deploy JavaScript serverless functions
-
-### File Operations
-
-- Upload files to cloud storage
-- List and browse files
-- Delete files
-- Inspect file metadata
-
-### Key-Value Store
-
-- Store key-value pairs
-- Retrieve one or many key-value pairs
-- Delete key-value pairs
-- Set time-to-live (TTL) for key-value pairs
-
-### System Operations
-
-- View application logs
-- Access API documentation (local documentation for the MCP agent)
-
-## Setup
-
-### Get Codehooks Admin Token (keep it secret!)
+**Claude Code:** run this in a terminal, then start Claude Code, run `/mcp` and choose `codehooks` to sign in.
 
 ```bash
-coho login
-coho add-admintoken
+claude mcp add --transport http codehooks https://mcp.codehooks.io/mcp
 ```
 
-### Create MCP Server Script
+**Claude Desktop and claude.ai:** open Settings → Connectors → Add custom connector, paste the server URL, then connect and sign in.
 
-Create a folder for your MCP server scripts:
+**ChatGPT** (desktop app on macOS): open Plugins in the sidebar (or Browse directory under Settings → Plugins), then Add → Add custom MCP server. Paste the server URL, choose OAuth and sign in.
+
+**Other clients:** any client that supports remote MCP servers with OAuth sign-in should work with the same URL.
+
+When you sign in, you choose what the client may do (Build, or Full access) and which projects it may reach (one project, or all of them). Then tell the agent which project and space to use, for example "Use the codehooks project mystore-ab12, space dev". The Connect page of each space in the [Codehooks admin](https://account.codehooks.io) shows that sentence with your project filled in.
+
+You see and revoke the clients you have connected under [Agent connections](https://account.codehooks.io/account/connections).
+
+## What the agent can do
+
+| Area | What the agent can do |
+| --- | --- |
+| Code | Read, change, compile and deploy the source code of a space |
+| Testing | Send requests to the deployed app and read its logs |
+| Data | List collections, and query, add and update documents |
+| Settings | See the names of environment variables, set them and ask you for secrets |
+| Projects | List your projects and spaces, and create new ones with Full access |
+
+## Scripts and CI: the HTTP API
+
+For a job without a person in the chat, such as a deploy from GitHub Actions, use the HTTP API with a key. Create the key under [Agent connections](https://account.codehooks.io/account/connections) (New key), and choose what it may do, which project and space it reaches and when it expires.
 
 ```bash
-mkdir ~/mcp-servers
-cd ~/mcp-servers
+curl -sS "https://mcp.codehooks.io/v1/projects/mystore-ab12/spaces/dev" \
+  -H "Authorization: Bearer $CODEHOOKS_KEY"
 ```
 
-**For macOS/Linux** - Create `codehooks.sh`:
+Deploying a folder, GitHub Actions, logs, data and short-lived tokens: [codehooks.io/docs/http-api](https://codehooks.io/docs/http-api). OpenAPI: `https://mcp.codehooks.io/v1/openapi.json`.
 
-```bash
-#!/bin/bash
+## CLI, HTTP API or MCP?
 
-# Set PATH to include common Docker locations
-export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"
+| You are | Use |
+| --- | --- |
+| Developing on your own computer | The [CLI](https://codehooks.io/docs/cli) (`npm install -g codehooks`) |
+| Deploying from CI, or calling Codehooks from another program | The [HTTP API](https://codehooks.io/docs/http-api) |
+| Building in Claude or ChatGPT | The [remote MCP](https://codehooks.io/docs/remote-mcp) |
 
-exec docker run --rm -i \
-  --pull always \
-  -e CODEHOOKS_PROJECT_NAME=your_project_name \
-  -e CODEHOOKS_ADMIN_TOKEN=your_admin_token \
-  -e CODEHOOKS_SPACE=your_space_name \
-  ghcr.io/restdb/codehooks-mcp:latest
-```
+An AI agent that can run commands on your computer (Claude Code, Cursor and others) works well with the CLI too. See [AI agent setup](https://codehooks.io/docs/ai-agent-setup).
 
-Make it executable:
+## If you used the local server
 
-```bash
-chmod +x ~/mcp-servers/codehooks.sh
-```
+Remove it from your client's MCP configuration and add the remote one as above, so your agent doesn't mix up the two. Then, if nothing else uses it (a CI job, for example), remove the admin token you created for it with `coho remove-admintoken`.
 
-**For Windows** - Create `codehooks.bat`:
+A few things the local server did have no remote tool: dropping collections, indexes, schemas, capped collections, import and export, writing to or deleting from the key-value store, and file storage. Use the [Codehooks CLI](https://codehooks.io/docs/cli) for those.
 
-```batch
-@echo off
-docker run --rm -i ^
-  --pull always ^
-  -e CODEHOOKS_PROJECT_NAME=your_project_name ^
-  -e CODEHOOKS_ADMIN_TOKEN=your_admin_token ^
-  -e CODEHOOKS_SPACE=your_space_name ^
-  ghcr.io/restdb/codehooks-mcp:latest
-```
+## The Codehooks prompt
 
-Replace `your_project_name`, `your_admin_token`, and `your_space_name` with your actual values.
+One file here is still maintained: [`src/chatgpt-prompt.md`](src/chatgpt-prompt.md), the Codehooks reference for AI agents. The remote MCP (`docs_get`) and `coho prompt` read it from this repository's `main` branch, so keep it at that path. Changes take effect within about 10 minutes of merging.
 
-### Configure for Claude Desktop
-
-Add to your `claude_desktop_config.json`:
-
-**macOS/Linux:**
-
-```json
-{
-  "mcpServers": {
-    "codehooks": {
-      "command": "/Users/username/mcp-servers/codehooks.sh"
-    }
-  }
-}
-```
-
-**Windows:**
-
-```json
-{
-  "mcpServers": {
-    "codehooks": {
-      "command": "C:\\Users\\username\\mcp-servers\\codehooks.bat"
-    }
-  }
-}
-```
-
-### Configure for Cursor
-
-Add to your `~/.cursor/mcp.json`:
-
-**macOS/Linux:**
-
-```json
-{
-  "mcpServers": {
-    "codehooks": {
-      "command": "/Users/username/mcp-servers/codehooks.sh"
-    }
-  }
-}
-```
-
-**Windows:**
-
-```json
-{
-  "mcpServers": {
-    "codehooks": {
-      "command": "C:\\Users\\username\\mcp-servers\\codehooks.bat"
-    }
-  }
-}
-```
-
-Replace `username` with your actual username.
-
-## Example Requests
-
-- "Build a complete survey system: create a database, deploy an API to collect responses, and add search/analytics endpoints"
-- "Set up a real-time inventory tracker: import my product CSV, create stock update webhooks, and build low-stock alerts"
-- "Build a webhook processing pipeline: receive webhooks from multiple sources, transform and validate data, then trigger automated actions"
-- "Build a content management system: create file upload endpoints, set up a metadata database, and deploy content delivery APIs"
-- "Set up automated data backups: export my collections to JSON files, store them with timestamps, and create restoration endpoints"
-
-## How These Examples Work
-
-### Complete Survey System
-
-**The AI agent would:**
-
-1. **Create collections** (`surveys`, `responses`) for data storage
-2. **Add schemas** for data validation and structure
-3. **Deploy JavaScript endpoints** like `POST /surveys` and `GET /surveys/:id/analytics`
-4. **Create indexes** on response fields for fast searching and analytics
-
-### Real-time Inventory Tracker
-
-**The AI agent would:**
-
-1. **Import your CSV** to populate the `products` collection
-2. **Deploy webhook handlers** for `POST /inventory/update` and `GET /inventory/low-stock`
-3. **Set up key-value storage** for alert thresholds and settings
-4. **Create indexes** on SKU and stock levels for real-time queries
-
-### Webhook Processing Pipeline
-
-**The AI agent would:**
-
-1. **Deploy webhook receivers** like `POST /webhooks/stripe` and `POST /webhooks/github`
-2. **Create collections** for `webhook_logs`, `processed_events`, and `failed_events`
-3. **Set up data transformation** rules and validation schemas for each webhook source
-4. **Use key-value store** for rate limiting and duplicate detection with TTL
-5. **Deploy action triggers** that send emails, update databases, or call other APIs based on webhook data
-
-### Content Management System
-
-**The AI agent would:**
-
-1. **Create collections** for `content`, `media`, and `users`
-2. **Deploy file upload endpoints** with `POST /upload` and `GET /content/:id`
-3. **Upload and manage static files** for content delivery
-4. **Store metadata** linking files to content records with search indexes
-
-### Automated Data Backups
-
-**The AI agent would:**
-
-1. **Export collections** to JSON format with timestamps
-2. **Upload backup files** to cloud storage automatically
-3. **Deploy restoration APIs** like `GET /backups` and `POST /restore/:backup-id`
-4. **Store backup metadata** in key-value store for tracking and management
-
-Each example demonstrates how multiple MCP tools work together to create complete, production-ready systems through natural conversation with your AI agent.
-
-## Security Researchers
+## Security researchers
 
 We thank the following individuals for responsible disclosure and helping improve the security of this project:
 
-- [Liran Tal](https://lirantal.com) – Reported a command injection vulnerability in the `query_collection` tool (May 2025)
+- [Liran Tal](https://lirantal.com) – Reported a command injection vulnerability in the `query_collection` tool of the local server (May 2025)
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
