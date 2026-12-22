@@ -1,7 +1,7 @@
 # Codehooks MCP
 
 > [!IMPORTANT]
-> The local MCP server that used to live in this repository is deprecated and no longer developed. Use the **Codehooks remote MCP** below instead: nothing to install, and you sign in with your Codehooks account instead of using an admin token.
+> The local MCP server in this repository is deprecated and no longer developed. Use the **Codehooks remote MCP** below instead: nothing to install, and you sign in with your Codehooks account instead of using an admin token.
 
 With the Codehooks remote MCP, Claude, ChatGPT and other AI clients can build and run a [Codehooks](https://codehooks.io) backend for you. The agent writes the code, deploys it to your project, sends test requests, reads the logs and works with your data.
 
@@ -64,7 +64,7 @@ An AI agent that can run commands on your computer (Claude Code, Cursor and othe
 
 ## If you used the local server
 
-Remove it from your client's MCP configuration and add the remote one as above, so your agent doesn't mix up the two. Then, if nothing else uses it (a CI job, for example), remove the admin token you created for it with `coho remove-admintoken`.
+Remove it from your client's MCP configuration (the entry that runs the `ghcr.io/restdb/codehooks-mcp` Docker image, often through a `codehooks.sh` script) and add the remote one as above, so your agent doesn't mix up the two. Then, if nothing else uses it (a CI job, for example), remove the admin token you created for it with `coho remove-admintoken`.
 
 A few things the local server did have no remote tool: dropping collections, indexes, schemas, capped collections, import and export, writing to or deleting from the key-value store, and file storage. Use the [Codehooks CLI](https://codehooks.io/docs/cli) for those.
 
