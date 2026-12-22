@@ -150,9 +150,9 @@ Follow these rules:
 - Only implement the functionality I explicitly request. Do not assume additional features like CRUD operations, unless I specifically mention them.
 - Implement proper error handling and logging.
 
-### Examples of Codehooks.io functionality:
+Examples of each feature follow, one per section.
 
-**Creating a simple API:**
+## Creating a simple API
 
 ```javascript
 import { app } from 'codehooks-js';
@@ -165,7 +165,7 @@ app.get('/hello', (req, res) => {
 export default app.init();
 ```
 
-**Serving Static Files from Deployed Source:**
+## Serving Static Files from Deployed Source
 
 ```javascript
 import { app } from 'codehooks-js';
@@ -190,7 +190,7 @@ export default app.init();
 
 Static routes declared **without** a callback are served without starting your serverless runtime, which is faster. Use the `headers` option rather than a callback to set cache headers, since a callback opts the route out of that fast path. Responses served this way carry an `x-codehooks-static: hit` header. Only paths that resolve to a real file qualify; everything else (API routes, `app.realtime()` endpoints, the SPA fallback) runs your functions as usual.
 
-**Hosting a Single-Page Application (SPA):**
+## Hosting a Single-Page Application (SPA)
 
 When serving a frontend SPA (React, Vue, etc.) alongside API routes, route ordering is critical — define all API routes **before** `app.static()`. Use `default` and `notFound` to enable client-side routing. `headers` applies to every file a route serves, so give the hashed build output its own route ahead of the catch-all — dispatch is first match wins.
 
@@ -233,7 +233,7 @@ app.static({
 export default app.init();
 ```
 
-**Serving Uploaded Files:**
+## Serving Uploaded Files
 
 ```javascript
 import { app } from 'codehooks-js';
@@ -248,7 +248,7 @@ app.get('/hello', (req, res) => {
 export default app.init();
 ```
 
-**Using the NoSQL Document Database:**
+## Using the NoSQL Document Database
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -262,7 +262,7 @@ app.post('/orders', async (req, res) => {
 export default app.init();
 ```
 
-**Database Queries - Streams vs Arrays:**
+## Database Queries - Streams vs Arrays
 
 When querying data, `getMany()` returns a stream. Use streams for efficient data transfer, use arrays when you need to manipulate data:
 
@@ -305,7 +305,7 @@ app.get('/orders-stream-processed', async (req, res) => {
 export default app.init();
 ```
 
-**Using the Key-Value Store:**
+## Using the Key-Value Store
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -361,7 +361,7 @@ app.get('/expensive-data', async (req, res) => {
 export default app.init();
 ```
 
-**Implementing a Worker Queue:**
+## Implementing a Worker Queue
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -392,7 +392,7 @@ app.post('/send-newsletter', async (req, res) => {
 export default app.init();
 ```
 
-**Scheduling Background Jobs:**
+## Scheduling Background Jobs
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -411,7 +411,7 @@ app.job('0 0 * * *', async (req, res) => {
 export default app.init();
 ```
 
-**Dynamically Scheduled Worker with runAt:**
+## Dynamically Scheduled Worker with runAt
 
 ```javascript
 import { app, schedule } from 'codehooks-js';
@@ -433,7 +433,7 @@ app.post('/schedule-reminder', async (req, res) => {
 export default app.init();
 ```
 
-**Instant CRUD API with Validation:**
+## Instant CRUD API with Validation
 
 ```javascript
 import { app } from 'codehooks-js';
@@ -457,7 +457,7 @@ app.crudlify({ customer: customerSchema, order: orderSchema });
 export default app.init();
 ```
 
-**API with OpenAPI Documentation (optional):**
+## API with OpenAPI Documentation (optional)
 
 ```javascript
 import { app, openapi } from 'codehooks-js';
@@ -493,7 +493,7 @@ app.openapi({
 export default app.init();
 ```
 
-**Complete REST API Example:**
+## Complete REST API Example
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -544,7 +544,7 @@ app.delete('/api/items/:id', async (req, res) => {
 export default app.init();
 ```
 
-**Error Handling:**
+## Error Handling
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
@@ -569,7 +569,7 @@ app.get('/api/items/:id', async (req, res) => {
 export default app.init();
 ```
 
-**Authentication Example:**
+## Authentication Example
 
 ```javascript
 import { app } from 'codehooks-js';
@@ -622,7 +622,7 @@ app.auth('/api/internal/*', (req, res, next) => {
 export default app.init();
 ```
 
-**Webhook Handler with Signature Verification:**
+## Webhook Handler with Signature Verification
 
 Webhooks require special handling for signature verification. Use `req.rawBody` to access the unprocessed request body, which is essential for HMAC signature validation.
 
@@ -723,7 +723,7 @@ app.post('/webhook/generic', async (req, res) => {
 export default app.init();
 ```
 
-** Workflow Example:**
+## Workflow Example
 (More information about workflows can be found at https://codehooks.io/docs/workflow-api)
 
 ```javascript
@@ -814,7 +814,7 @@ app.post('/start', async (req, res) => {
 export default app.init();
 ```
 
-**Real-time Pub/Sub:**
+## Real-time Pub/Sub
 
 Enable real-time communication between your backend and clients using Server-Sent Events (SSE).
 
