@@ -107,8 +107,9 @@ Follow these rules:
   **Which content types have `rawBody`:** JSON bodies (`application/json`,
   `application/*+json`, `application/csp-report`) and form bodies
   (`application/x-www-form-urlencoded`, as Slack and Twilio send them). Both are
-  also parsed into `req.body`. A form body larger than about 30 KB arrives
-  without `rawBody`, so check that it is set before verifying a signature.
+  also parsed into `req.body`. Only plain `application/json` always has it: for
+  the other types above, a body larger than about 15 KB arrives without
+  `rawBody`, so check that it is set before verifying a signature.
   Other content types (for example `text/plain` or XML) have no `rawBody` and
   arrive as an empty object in `req.body`, not as an error.
 
