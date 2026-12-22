@@ -104,16 +104,18 @@ Follow these rules:
 
 - **Webhook Support:** Use `req.rawBody` to access the raw, unparsed request body. This is essential for webhook signature verification where the exact byte sequence matters (HMAC validation). Using `req.body` or `JSON.stringify(req.body)` will fail because JSON parsing may reorder keys or change whitespace.
 
-  **Known limitation (29.10.2026): `rawBody` is only set for `Content-Type:
-  application/json`** — `undefined` otherwise, including
-  `application/x-www-form-urlencoded`, which *is* parsed into `req.body`. A
-  content type the runtime does not parse arrives as an empty object, not an
-  error. Remove this note once `rawBody` is populated for all content types.
+  **Which content types have `rawBody`:** JSON bodies (`application/json`,
+  `application/*+json`, `application/csp-report`) and form bodies
+  (`application/x-www-form-urlencoded`, as Slack and Twilio send them). Both are
+  also parsed into `req.body`. A form body larger than about 30 KB arrives
+  without `rawBody`, so check that it is set before verifying a signature.
+  Other content types (for example `text/plain` or XML) have no `rawBody` and
+  arrive as an empty object in `req.body`, not as an error.
 
 - **Request Object Properties:**
 
   - `req.body` - Parsed JSON request body
-  - `req.rawBody` - Raw unparsed request body (use for webhook signature verification). Only set when `Content-Type` is `application/json`; `undefined` otherwise.
+  - `req.rawBody` - Raw unparsed request body (use for webhook signature verification). Set for JSON and form-encoded bodies (see Webhook Support above); `undefined` for other content types.
   - `req.query` - Query string parameters (e.g., `/items?status=active` → `req.query.status`)
   - `req.params` - URL path parameters (e.g., `/items/:id` → `req.params.id`)
   - `req.headers` - Request headers object
