@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > The local MCP server in this repository is deprecated and no longer developed. Use the **Codehooks remote MCP** below instead: nothing to install, and you sign in with your Codehooks account instead of using an admin token.
 
-With the Codehooks remote MCP, Claude, ChatGPT and other AI clients can build and run a [Codehooks](https://codehooks.io) backend for you. The agent writes the code, deploys it to your project, sends test requests, reads the logs and works with your data.
+With the Codehooks remote MCP, Claude, ChatGPT and other AI clients can build and run apps, APIs, automations and integrations for you on [Codehooks](https://codehooks.io). API routes, a database, queues, scheduled jobs and web hosting come with every project. The agent writes the code, deploys it to your project, sends test requests, reads the logs and works with your data. It works on apps that are already running too, so you can come back later and ask for changes.
 
 The server URL:
 
@@ -40,6 +40,8 @@ You see and revoke the clients you have connected under [Agent connections](http
 | Data | List collections, and query, add and update documents |
 | Settings | See the names of environment variables, set them and ask you for secrets |
 | Projects | List your projects and spaces, and create new ones with Full access |
+
+In claude.ai, Claude Desktop and ChatGPT the agent has no shell, so pages are plain HTML, CSS and JavaScript (libraries come from a CDN), served next to your API. Images and fonts can't be uploaded from these clients (SVG can). In Claude Code the agent can also build a React or Vue app locally and deploy the whole folder.
 
 ## Scripts and CI: the HTTP API
 
