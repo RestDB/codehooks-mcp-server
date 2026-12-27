@@ -622,6 +622,74 @@ app.auth('/api/internal/*', (req, res, next) => {
 export default app.init();
 ```
 
+## Passkey Sign-in
+
+Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a security key) with no passwords and no login pages to build. Turn it on with the `auth_passkeys` MCP tool (project, space, admin) or in the admin space settings. The tool returns an admin invite link: tell the builder to open it and create a passkey. It asks first when the space already has a deployed app, because signed-out requests then get 401.
+
+```javascript
+import { app, passkeys } from 'codehooks-js';
+
+// Public landing page and sign-up. Without an app.auth hook, signed-out requests get 401.
+app.auth('/', (req, res, next) => next());
+app.auth('/signup', (req, res, next) => next());
+
+// Signed-in users: req.user = { id, role, method: 'passkey' }
+// req.authMethod = 'passkey' | 'apikey' | 'jwks' (an API key request has no req.user)
+app.get('/api/me', (req, res) => {
+  res.json({ id: req.user.id, role: req.user.role });
+});
+
+// Sign-up: validate the name (add your own checks: invite code, captcha...), then invite
+app.post('/signup', async (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+    return res.status(400).json({ error: 'Invalid name' });
+  }
+  try {
+    const { link } = await passkeys.invite({ username, redirect: '/' });
+    res.json({ link });
+  } catch (err) {
+    if (err.status === 409) return res.status(409).json({ error: 'Name taken' });
+    if (err.status === 429) return res.status(429).json({ error: 'Try again later' });
+    throw err;
+  }
+});
+
+// Admin helpers (server side only)
+app.get('/api/users', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  res.json(await passkeys.list({ limit: 100 })); // { users: [...], nextCursor }
+});
+
+app.delete('/api/users/:name', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  await passkeys.remove(req.params.name);
+  res.status(204).end();
+});
+
+export default app.init();
+```
+
+The sign-up page posts the name and sends the browser to the link. The browser then asks for a passkey and the visitor is signed in:
+
+```javascript
+// Browser code (no API key here, ever)
+const r = await fetch('/signup', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ username }),
+});
+if (r.status === 409) return alert('Name taken');
+location.href = (await r.json()).link;
+```
+
+- `passkeys.invite({ username, role?: 'user', ifExists?: 'error'|'reissue', host?, redirect?, expiresIn? })` returns `{ username, role, link, expiresAt, reissued }`. Invites from code only set up a first passkey, so nobody can take over an existing account.
+- `passkeys.list({ limit?, cursor? })` returns `{ users: [{ username, role, passkeys, pending, inviteExpiresAt, created }], nextCursor }`. `passkeys.remove(username)` signs the user out everywhere.
+- Errors carry `.status`: 409 name taken, 403 admin, 429 limit (with `.retryAfter`).
+- On Codehooks no API key is needed and the link uses the address the visitor is on. Outside Codehooks (local runs, scripts) set `CODEHOOKS_API_URL` (the space's API base, for example `https://myapp-f0gt.api.codehooks.io/dev`) and `CODEHOOKS_API_KEY`.
+- In the browser: link to `/_auth/login?redirect=/path` to sign in and `/_auth/logout` to sign out. `GET /_auth/me` returns `{ id, role, method }`, or 401 when signed out.
+- Codehooks never emails the invite link. Deliver it yourself (your own email, a chat message, on screen).
+
 ## Webhook Handler with Signature Verification
 
 Webhooks require special handling for signature verification. Use `req.rawBody` to access the unprocessed request body, which is essential for HMAC signature validation.
