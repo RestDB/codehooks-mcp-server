@@ -624,7 +624,7 @@ export default app.init();
 
 ## Passkey Sign-in
 
-Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a security key) with no passwords and no login pages to build. Turn it on with the `auth_passkeys` MCP tool (project, space, admin) or in the admin space settings. The tool returns an admin invite link: tell the builder to open it and create a passkey. It asks first when the space already has a deployed app, because signed-out requests then get 401.
+Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a security key) with no passwords and no login pages to build. Turn it on with the `auth_passkeys` MCP tool (project, space, admin) or in the admin space settings. The tool returns an admin invite link: tell the builder to open it and create a passkey. When the space already has a deployed app, ask the builder first and pass `confirmDeployed: true`, because signed-out requests then get 401 on routes without an `app.auth` hook. The tool sets up only the app's first admin; more admins come from Manage access (`/_auth/admin`) or the Codehooks admin.
 
 ```javascript
 import { app, passkeys } from 'codehooks-js';
