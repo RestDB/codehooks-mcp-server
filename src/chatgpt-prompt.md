@@ -622,6 +622,77 @@ app.auth('/api/internal/*', (req, res, next) => {
 export default app.init();
 ```
 
+## Passkey Sign-in
+
+Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a security key) with no passwords and no login pages to build. Turn it on with the `auth_passkeys` MCP tool (project, space, admin) or in the admin space settings. The tool returns an admin invite link: tell the builder to open it and create a passkey. When the space already has a deployed app, ask the builder first and pass `confirmDeployed: true`, because signed-out requests then get 401 on routes without an `app.auth` hook. The tool sets up only the app's first admin; more admins come from Manage access (`/_auth/admin`) or the Codehooks admin.
+
+```javascript
+import { app, passkeys } from 'codehooks-js';
+
+// Frontend files served with app.static() stay public for signed-out visitors.
+// Routes you define with app.get/post/... need sign-in (else 401) unless you add an app.auth hook:
+app.auth('/signup', (req, res, next) => next());
+
+// Signed-in users: req.user = { id, role, method: 'passkey' }
+// req.authMethod = 'passkey' | 'apikey' | 'jwks' (an API key request has no req.user)
+app.get('/api/me', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Not signed in' });
+  res.json({ id: req.user.id, role: req.user.role });
+});
+
+// Sign-up: validate the name (add your own checks: invite code, captcha...), then invite.
+// Never use ifExists: 'reissue' on a public route: anyone could take over a pending user's invite.
+app.post('/signup', async (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+    return res.status(400).json({ error: 'Invalid name' });
+  }
+  try {
+    const { link } = await passkeys.invite({ username, redirect: '/' });
+    res.json({ link });
+  } catch (err) {
+    if (err.message === 'passkey sign-in is off') throw err; // a setup problem, not a taken name
+    if (err.status === 409) return res.status(409).json({ error: 'Name taken' });
+    if (err.status === 429) return res.status(429).json({ error: 'Try again later' });
+    throw err;
+  }
+});
+
+// Admin helpers (server side only)
+app.get('/api/users', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  res.json(await passkeys.list({ limit: 100 })); // { users: [...], nextCursor }
+});
+
+app.delete('/api/users/:name', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  await passkeys.remove(req.params.name);
+  res.status(204).end();
+});
+
+export default app.init();
+```
+
+The sign-up page posts the name and sends the browser to the link. The browser then asks for a passkey and the visitor is signed in:
+
+```javascript
+// Browser code (no API key here, ever)
+const r = await fetch('/signup', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ username }),
+});
+if (r.status === 409) return alert('Name taken');
+location.href = (await r.json()).link;
+```
+
+- `passkeys.invite({ username, role?: 'user', ifExists?: 'error'|'reissue', host?, redirect?, expiresIn? })` returns `{ username, role, link, expiresAt, reissued }`. Invites from code only set up a first passkey, so they never add a passkey to an account that has one. `ifExists: 'reissue'` replaces a pending user's link: use it only where your own code checks the name (an admin's route), never on public sign-up.
+- `passkeys.list({ limit?, cursor? })` returns `{ users: [{ username, role, passkeys, pending, inviteExpiresAt, created }], nextCursor }`. `passkeys.remove(username)` signs the user out everywhere.
+- Errors carry `.status`: 409 name taken (it has a passkey, is an admin, or was invited and hasn't set up a passkey, even if that invite expired; remove abandoned pending users with `passkeys.list` + `passkeys.remove`: only `role: 'user'` (admins answer 403) and `created` over a day ago), 400 bad input (a bad `host` lists valid ones in `.allowed`), 404 `remove` of an unknown name, 403 admin, 429 limit (with `.retryAfter`). With passkey sign-in off for the space, every call answers 409 `passkey sign-in is off`: check `err.message` so you don't tell visitors every name is taken.
+- On Codehooks no API key is needed. The link uses the address the request came in on. In a job or queue worker, or on the API host, it uses the single custom domain if there is exactly one, otherwise the app's codehooks.io address; with several custom domains pass `host` there. Outside Codehooks (local runs, scripts) set `CODEHOOKS_API_URL` (the space's API base, for example `https://myapp-f0gt.api.codehooks.io/dev`) and `CODEHOOKS_API_KEY`.
+- In the browser: link to `/_auth/login?redirect=/path` to sign in and `/_auth/logout` to sign out. `GET /_auth/me` returns `{ id, role, method }`, or 401 when signed out.
+- Codehooks never emails the invite link. Deliver it yourself (your own email, a chat message, on screen).
+
 ## Webhook Handler with Signature Verification
 
 Webhooks require special handling for signature verification. Use `req.rawBody` to access the unprocessed request body, which is essential for HMAC signature validation.
