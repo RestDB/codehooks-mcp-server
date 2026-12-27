@@ -629,13 +629,14 @@ Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a
 ```javascript
 import { app, passkeys } from 'codehooks-js';
 
-// Public landing page and sign-up. Without an app.auth hook, signed-out requests get 401.
-app.auth('/', (req, res, next) => next());
+// Frontend files served with app.static() stay public for signed-out visitors.
+// Routes you define with app.get/post/... need sign-in (else 401) unless you add an app.auth hook:
 app.auth('/signup', (req, res, next) => next());
 
 // Signed-in users: req.user = { id, role, method: 'passkey' }
 // req.authMethod = 'passkey' | 'apikey' | 'jwks' (an API key request has no req.user)
 app.get('/api/me', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Not signed in' });
   res.json({ id: req.user.id, role: req.user.role });
 });
 
@@ -685,7 +686,7 @@ location.href = (await r.json()).link;
 
 - `passkeys.invite({ username, role?: 'user', ifExists?: 'error'|'reissue', host?, redirect?, expiresIn? })` returns `{ username, role, link, expiresAt, reissued }`. Invites from code only set up a first passkey, so nobody can take over an existing account.
 - `passkeys.list({ limit?, cursor? })` returns `{ users: [{ username, role, passkeys, pending, inviteExpiresAt, created }], nextCursor }`. `passkeys.remove(username)` signs the user out everywhere.
-- Errors carry `.status`: 409 name taken, 403 admin, 429 limit (with `.retryAfter`).
+- Errors carry `.status`: 409 name taken (also returned for a user who already has a passkey), 403 admin, 429 limit (with `.retryAfter`). With passkey sign-in off for the space, every call answers 409 `passkey sign-in is off`.
 - On Codehooks no API key is needed and the link uses the address the visitor is on. Outside Codehooks (local runs, scripts) set `CODEHOOKS_API_URL` (the space's API base, for example `https://myapp-f0gt.api.codehooks.io/dev`) and `CODEHOOKS_API_KEY`.
 - In the browser: link to `/_auth/login?redirect=/path` to sign in and `/_auth/logout` to sign out. `GET /_auth/me` returns `{ id, role, method }`, or 401 when signed out.
 - Codehooks never emails the invite link. Deliver it yourself (your own email, a chat message, on screen).
