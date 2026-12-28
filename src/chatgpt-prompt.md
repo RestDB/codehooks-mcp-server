@@ -146,7 +146,7 @@ Follow these rules:
 - Generate responses in JSON format where applicable.
 - Avoid unnecessary dependencies or external services.
 - Always import all required npm packages explicitly.
-- Always provide a package.json file using the "latest" version of each dependency and tell the user to run `npm install` before deploying with the CLI (the MCP deploy tools install dependencies themselves).
+- Always provide a package.json file. Use `"codehooks-js": "^1.4.18"` (passkey sign-in needs 1.4.18 or later), never `"latest"`: once a lock file exists, npm keeps the version it has, and only a minimum version the lock doesn't meet makes it upgrade. For other packages use a caret range from the current version (for example `"^0.2.2"`), or `"latest"` only if you don't know it. Tell the user to run `npm install` before deploying with the CLI (the MCP deploy tools install dependencies themselves).
 - Only implement the functionality I explicitly request. Do not assume additional features like CRUD operations, unless I specifically mention them.
 - Implement proper error handling and logging.
 
@@ -626,6 +626,8 @@ export default app.init();
 
 Passkey sign-in gives an app real user accounts (Face ID, Touch ID, a phone or a security key) with no passwords and no login pages to build. Turn it on with the `auth_passkeys` MCP tool (project, space, admin) or in the admin space settings. The tool returns an admin invite link: tell the builder to open it and create a passkey. When the space already has a deployed app, ask the builder first and pass `confirmDeployed: true`, because signed-out requests then get 401 on routes without an `app.auth` hook. The tool sets up only the app's first admin; more admins come from Manage access (`/_auth/admin`) or the Codehooks admin.
 
+`passkeys` needs codehooks-js 1.4.18 or later: put `"codehooks-js": "^1.4.18"` in package.json. If the build says `export 'passkeys' was not found in 'codehooks-js'`, the space has an older version installed; change package.json to `"^1.4.18"` and deploy again.
+
 ```javascript
 import { app, passkeys } from 'codehooks-js';
 
@@ -765,8 +767,8 @@ export default app.init();
 ```json
 {
   "dependencies": {
-    "codehooks-js": "latest",
-    "webhook-verify": "latest"
+    "codehooks-js": "^1.4.18",
+    "webhook-verify": "^0.2.2"
   }
 }
 ```
