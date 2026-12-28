@@ -146,7 +146,7 @@ Follow these rules:
 - Generate responses in JSON format where applicable.
 - Avoid unnecessary dependencies or external services.
 - Always import all required npm packages explicitly.
-- Always provide a package.json file using the "latest" version of each dependency and notify the user that they need to install the dependencies.
+- Always provide a package.json file using the "latest" version of each dependency and tell the user to run `npm install` before deploying with the CLI (the MCP deploy tools install dependencies themselves).
 - Only implement the functionality I explicitly request. Do not assume additional features like CRUD operations, unless I specifically mention them.
 - Implement proper error handling and logging.
 
@@ -695,103 +695,69 @@ location.href = (await r.json()).link;
 
 ## Webhook Handler with Signature Verification
 
-Webhooks require special handling for signature verification. Use `req.rawBody` to access the unprocessed request body, which is essential for HMAC signature validation.
+Check webhook signatures with the `webhook-verify` package (by Codehooks, MIT, zero dependencies). One call covers Stripe, GitHub, Shopify, Slack, Twilio, Discord, Linear, Vercel, Svix, Clerk, SendGrid, Paddle, Intercom, Mailchimp, GitLab, Typeform, Zendesk, Square, HubSpot, Segment and more, including each provider's details (Stripe's timestamp, Shopify's base64, Discord's Ed25519). Don't write the crypto yourself. Add `webhook-verify` to package.json (the MCP deploy tools install it; with the CLI, run `npm install` before `coho deploy`).
+
+- Pass `req.rawBody` (the exact bytes the provider sent), never `req.body` or `JSON.stringify(req.body)`.
+- `verify()` returns true or false, and throws when the signature header is missing or the provider name is unknown: wrap it in try/catch and log the error.
+- Twilio, Square, HubSpot, Crystallize and Vipps need `{ url }` as the fifth argument: the exact public URL registered with the provider (put it in an environment variable). Without it verification always fails. For Discord, SendGrid and Paddle the secret argument is the provider's public key. Details: https://www.npmjs.com/package/webhook-verify
+- For a provider the package doesn't list, use its `hmac.verify(payload, signature, secret, { algorithm, encoding, prefix })`, which compares in constant time.
+- The provider calls without a Codehooks API key, so the route needs an `app.auth` hook that calls `next()`.
 
 ```javascript
 import { app, Datastore } from 'codehooks-js';
-import crypto from 'crypto';
+import { verify, hmac } from 'webhook-verify';
 
-// Auth hook to bypass JWT for webhook endpoints
-app.auth('/webhook/*', (req, res, next) => {
-  next(); // Allow webhooks without JWT
-});
+// Webhook providers call without a Codehooks API key
+app.auth('/webhook/*', (req, res, next) => next());
 
-// Stripe webhook handler example
 app.post('/webhook/stripe', async (req, res) => {
-  const signature = req.headers['stripe-signature'];
-  const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!signature) {
-    return res.status(400).json({ error: 'Missing signature' });
-  }
-
+  let valid = false;
   try {
-    // The Stripe-Signature header is "t=<unix time>,v1=<hex>[,v1=...]".
-    // Stripe signs "<t>.<raw body>" with HMAC-SHA256 and the endpoint secret.
-    // IMPORTANT: Use req.rawBody (the exact bytes Stripe sent), not req.body.
-    const parts = signature.split(',').map((p) => p.trim().split('='));
-    const timestamp = parts.find(([k]) => k === 't')?.[1];
-    const signatures = parts.filter(([k, v]) => k === 'v1' && v).map(([, v]) => v);
-    if (!timestamp || signatures.length === 0) {
-      return res.status(400).json({ error: 'Malformed signature header' });
-    }
-    // Reject old events to prevent replays (Stripe's default tolerance is 5 minutes)
-    const ts = Number(timestamp);
-    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
-      return res.status(400).json({ error: 'Timestamp outside tolerance' });
-    }
-    const expectedSignature = crypto
-      .createHmac('sha256', WEBHOOK_SECRET)
-      .update(`${timestamp}.${req.rawBody}`)
-      .digest('hex');
-
-    // Verify one of the v1 signatures matches, in constant time
-    const expected = Buffer.from(expectedSignature, 'hex');
-    const valid = signatures.some((sig) => {
-      const given = Buffer.from(sig, 'hex');
-      return given.length === expected.length && crypto.timingSafeEqual(given, expected);
-    });
-    if (!valid) {
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
-
-    // Signature is valid - process the webhook
-    const event = req.body;
-    console.log('Webhook event:', event.type);
-
-    // Store event in database
-    const conn = await Datastore.open();
-    await conn.insertOne('webhook_events', {
-      type: event.type,
-      data: event.data,
-      receivedAt: new Date(),
-    });
-
-    // Acknowledge receipt to prevent retries
-    res.status(200).json({ received: true });
-  } catch (error) {
-    console.error('Webhook error:', error);
-    res.status(500).json({ error: 'Webhook processing failed' });
+    valid = verify('stripe', req.rawBody, req.headers, process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    console.error(err.message); // missing signature header, or an unknown provider name
   }
-});
-
-// Generic webhook handler with custom signature validation
-app.post('/webhook/generic', async (req, res) => {
-  const signature = req.headers['x-webhook-signature'];
-  const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
-
-  // IMPORTANT: Always use req.rawBody for signature verification
-  // Using req.body or JSON.stringify(req.body) will fail because:
-  // 1. JSON parsing may reorder keys
-  // 2. Whitespace formatting may differ
-  // 3. req.rawBody preserves the exact bytes sent by the webhook provider
-  const expectedSignature = crypto
-    .createHmac('sha256', WEBHOOK_SECRET)
-    .update(req.rawBody)
-    .digest('hex');
-
-  if (signature !== expectedSignature) {
+  if (!valid) {
     return res.status(401).json({ error: 'Invalid signature' });
   }
 
-  // Process webhook event
+  const event = req.body;
+  const conn = await Datastore.open();
+  await conn.insertOne('webhook_events', {
+    type: event.type,
+    data: event.data,
+    receivedAt: new Date(),
+  });
+
+  // Answer quickly so the provider doesn't retry
+  res.status(200).json({ received: true });
+});
+
+// A provider webhook-verify doesn't list: HMAC-SHA256 over the raw body, hex encoded
+app.post('/webhook/generic', async (req, res) => {
+  const valid = hmac.verify(req.rawBody, req.headers['x-webhook-signature'], process.env.WEBHOOK_SECRET, {
+    algorithm: 'sha256',
+    encoding: 'hex',
+  });
+  if (!valid) {
+    return res.status(401).json({ error: 'Invalid signature' });
+  }
+
   const conn = await Datastore.open();
   await conn.insertOne('events', req.body);
-
   res.status(200).json({ success: true });
 });
 
 export default app.init();
+```
+
+```json
+{
+  "dependencies": {
+    "codehooks-js": "latest",
+    "webhook-verify": "latest"
+  }
+}
 ```
 
 ## Workflow Example
