@@ -695,12 +695,13 @@ location.href = (await r.json()).link;
 
 ## Webhook Handler with Signature Verification
 
-Check webhook signatures with the `webhook-verify` package (by Codehooks, MIT, zero dependencies). One call covers Stripe, GitHub, Shopify, Slack, Twilio, Discord, Linear, Vercel, Svix, Clerk, SendGrid, Paddle, Intercom, Mailchimp, GitLab, Typeform, Zendesk, Square, HubSpot, Segment and more, including each provider's details (Stripe's timestamp, Shopify's base64, Discord's Ed25519). Don't write the crypto yourself. Add `webhook-verify` to package.json (the MCP deploy tools install it; with the CLI, run `npm install` before `coho deploy`).
+Check webhook signatures with the `webhook-verify` package (by Codehooks, MIT, zero dependencies). One call covers Stripe, GitHub, Shopify, Slack, Twilio, Linear, Vercel, Svix, Clerk, Intercom, GitLab, Typeform, Square, HubSpot, Segment and Vipps, including each provider's details (Stripe's timestamp, Shopify's base64). Don't write the crypto yourself for these. Don't use its `discord`, `paddle`, `mailchimp`, `crystallize`, `sendgrid` or `zendesk` providers for now: they don't yet match those providers' current signing schemes. For those, follow the provider's own documentation. Add `webhook-verify` to package.json (the MCP deploy tools install it; with the CLI, run `npm install` before `coho deploy`).
 
 - Pass `req.rawBody` (the exact bytes the provider sent), never `req.body` or `JSON.stringify(req.body)`.
 - `verify()` returns true or false, and throws when the signature header is missing or the provider name is unknown: wrap it in try/catch and log the error.
-- Twilio, Square, HubSpot, Crystallize and Vipps need `{ url }` as the fifth argument: the exact public URL registered with the provider (put it in an environment variable). Without it verification always fails. For Discord, SendGrid and Paddle the secret argument is the provider's public key. Details: https://www.npmjs.com/package/webhook-verify
-- For a provider the package doesn't list, use its `hmac.verify(payload, signature, secret, { algorithm, encoding, prefix })`, which compares in constant time.
+- Use the real secret from an environment variable, and never fall back to an empty or placeholder value (`process.env.X || ''`): with some providers that lets anyone forge a valid signature. Return 500 if the secret isn't set.
+- Twilio, Square, HubSpot and Vipps need `{ url }` as the fifth argument: the exact public URL registered with the provider (put it in an environment variable). Without it verification always fails. Details: https://www.npmjs.com/package/webhook-verify
+- For a provider not named above, use its `hmac.verify(payload, signature, secret, { algorithm, encoding, prefix })`, which compares in constant time.
 - The provider calls without a Codehooks API key, so the route needs an `app.auth` hook that calls `next()`.
 
 ```javascript
@@ -711,9 +712,14 @@ import { verify, hmac } from 'webhook-verify';
 app.auth('/webhook/*', (req, res, next) => next());
 
 app.post('/webhook/stripe', async (req, res) => {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error('STRIPE_WEBHOOK_SECRET is not set');
+    return res.status(500).json({ error: 'Webhook not configured' });
+  }
   let valid = false;
   try {
-    valid = verify('stripe', req.rawBody, req.headers, process.env.STRIPE_WEBHOOK_SECRET);
+    valid = verify('stripe', req.rawBody, req.headers, secret);
   } catch (err) {
     console.error(err.message); // missing signature header, or an unknown provider name
   }
@@ -733,9 +739,14 @@ app.post('/webhook/stripe', async (req, res) => {
   res.status(200).json({ received: true });
 });
 
-// A provider webhook-verify doesn't list: HMAC-SHA256 over the raw body, hex encoded
+// A provider not named above: HMAC-SHA256 over the raw body, hex encoded
 app.post('/webhook/generic', async (req, res) => {
-  const valid = hmac.verify(req.rawBody, req.headers['x-webhook-signature'], process.env.WEBHOOK_SECRET, {
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!secret) {
+    console.error('WEBHOOK_SECRET is not set');
+    return res.status(500).json({ error: 'Webhook not configured' });
+  }
+  const valid = hmac.verify(req.rawBody, req.headers['x-webhook-signature'], secret, {
     algorithm: 'sha256',
     encoding: 'hex',
   });
