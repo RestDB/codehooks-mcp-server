@@ -697,12 +697,14 @@ location.href = (await r.json()).link;
 
 ## Webhook Handler with Signature Verification
 
-Check webhook signatures with the `webhook-verify` package (by Codehooks, MIT, zero dependencies). One call covers Stripe, GitHub, Shopify, Slack, Twilio, Linear, Vercel, Svix, Clerk, Intercom, GitLab, Typeform, Square, HubSpot, Segment and Vipps, including each provider's details (Stripe's timestamp, Shopify's base64). Don't write the crypto yourself for these. Don't use its `discord`, `paddle`, `mailchimp`, `crystallize`, `sendgrid` or `zendesk` providers for now: they don't yet match those providers' current signing schemes. For those, follow the provider's own documentation. Add `webhook-verify` to package.json (the MCP deploy tools install it; with the CLI, run `npm install` before `coho deploy`).
+Check webhook signatures with the `webhook-verify` package (by Codehooks, MIT, zero dependencies). One call covers Stripe, GitHub, Shopify, Slack, Twilio, Discord, Linear, Vercel, Svix, Clerk, SendGrid, Paddle, Intercom, Mailchimp Transactional, GitLab, Typeform, Crystallize, Zendesk, Square, HubSpot, Segment and Vipps, including each provider's details (Stripe's timestamp, Shopify's base64). Don't write the crypto yourself for these. Add `webhook-verify` to package.json (the MCP deploy tools install it; with the CLI, run `npm install` before `coho deploy`).
 
-- Pass `req.rawBody` (the exact bytes the provider sent), never `req.body` or `JSON.stringify(req.body)`.
-- `verify()` returns true or false, and throws when the signature header is missing or the provider name is unknown: wrap it in try/catch and log the error.
-- Use the real secret from an environment variable, and never fall back to an empty or placeholder value (`process.env.X || ''`): with some providers that lets anyone forge a valid signature. Return 500 if the secret isn't set.
-- Twilio, Square, HubSpot and Vipps need `{ url }` as the fifth argument: the exact public URL registered with the provider (put it in an environment variable). Without it verification always fails. Details: https://www.npmjs.com/package/webhook-verify
+- Pass `req.rawBody` (the exact bytes the provider sent), never `req.body` or `JSON.stringify(req.body)`. For form-encoded webhooks (Twilio, Mailchimp), a large body can arrive without `req.rawBody` (see the form body limit above): pass `req.rawBody ?? new URLSearchParams(req.body).toString()`. These providers sign the form fields, not the bytes, so the rebuilt body still verifies.
+- `verify()` returns false for anything wrong with the request (a missing header, a bad or expired signature), so it needs no try/catch. It throws only for a mistake in your code: an unknown provider name, or a required option such as `url` left out.
+- Use the real secret from an environment variable, and never fall back to an empty or placeholder value (`process.env.X || ''`): with some providers that lets anyone forge a valid signature. Return 500 if the secret, or the URL variable below, isn't set.
+- Twilio, Square, HubSpot, Vipps, Mailchimp and Crystallize need `{ url }` as the fifth argument: the exact public URL registered with the provider (put it in an environment variable). Details: https://www.npmjs.com/package/webhook-verify
+- The secret is what the provider's dashboard shows: the public key for Discord and SendGrid, the endpoint secret for Paddle, the webhook key for Mailchimp.
+- When you add a Mailchimp webhook URL, Mailchimp sends a check request with `mandrill_events=[]`, signed with the key `test-webhook`. If verification fails and `req.body.mandrill_events === '[]'` (it arrives as a JSON string; real events need `JSON.parse(req.body.mandrill_events)`), answer 200 without processing anything. Never add `test-webhook` as a secret: anyone could then forge events.
 - For a provider not named above, use its `hmac.verify(payload, signature, secret, { algorithm, encoding, prefix })`, which compares in constant time.
 - The provider calls without a Codehooks API key, so the route needs an `app.auth` hook that calls `next()`.
 
@@ -719,13 +721,7 @@ app.post('/webhook/stripe', async (req, res) => {
     console.error('STRIPE_WEBHOOK_SECRET is not set');
     return res.status(500).json({ error: 'Webhook not configured' });
   }
-  let valid = false;
-  try {
-    valid = verify('stripe', req.rawBody, req.headers, secret);
-  } catch (err) {
-    console.error(err.message); // missing signature header, or an unknown provider name
-  }
-  if (!valid) {
+  if (!verify('stripe', req.rawBody, req.headers, secret)) {
     return res.status(401).json({ error: 'Invalid signature' });
   }
 
@@ -768,7 +764,7 @@ export default app.init();
 {
   "dependencies": {
     "codehooks-js": "^1.4.18",
-    "webhook-verify": "^0.2.2"
+    "webhook-verify": "^0.3.0"
   }
 }
 ```
